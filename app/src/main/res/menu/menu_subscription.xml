@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/add"
+        android:icon="@drawable/ic_subs_add"
+        android:title="@string/subs_add"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/check"
+        android:icon="@drawable/ic_action_check"
+        android:title="@string/subs_check_all"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/cleanup"
+        android:icon="@drawable/ic_subs_cleanup"
+        android:title="@string/subs_cleanup"
+        app:showAsAction="ifRoom" />
+
+</menu>

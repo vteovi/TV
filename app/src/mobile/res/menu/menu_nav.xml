@@ -14,6 +14,12 @@
         android:visible="false" />
 
     <item
+        android:id="@+id/subscription"
+        android:icon="@drawable/ic_nav_subscription"
+        android:title="@string/nav_subscription"
+        android:visible="false" />
+
+    <item
         android:id="@+id/setting"
         android:icon="@drawable/ic_nav_setting"
         android:title="@string/nav_setting"

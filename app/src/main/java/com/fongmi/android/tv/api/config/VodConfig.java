@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.api.SubscriptionCache;
 import com.fongmi.android.tv.api.loader.BaseLoader;
 import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Config;
@@ -146,7 +147,10 @@ public class VodConfig extends BaseConfig {
         NodeRuntimeApi.LoadedConfig loaded = null;
         try {
             if (node) loaded = runtime.loadConfig(config.getUrl());
-            String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
+            // 订阅页里显式缓存过的配置：直接读本地那份，不联网也不在后台刷新。
+            // 重新缓存 / 清除缓存由订阅页控制，这里只负责按缓存文件是否存在决定走哪条路。
+            String cached = node ? null : SubscriptionCache.readCached(config.getUrl());
+            String json = node ? loaded.json() : cached != null ? cached : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
             runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
             checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
         } catch (Throwable e) {

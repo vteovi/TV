@@ -8,6 +8,7 @@
     <string name="nav_vod">點播</string>
     <string name="nav_live">直播</string>
     <string name="nav_setting">設定</string>
+    <string name="nav_subscription">訂閱</string>
 
     <!-- Menu -->
     <string name="home_push">連線</string>

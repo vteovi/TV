@@ -8,6 +8,7 @@
     <string name="nav_vod">Vod</string>
     <string name="nav_live">Live</string>
     <string name="nav_setting">Setting</string>
+    <string name="nav_subscription">Sub</string>
 
     <!-- Menu -->
     <string name="home_push">Connect</string>

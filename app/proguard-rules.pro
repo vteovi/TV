@@ -3,6 +3,11 @@
 
 -keep class com.fongmi.android.tv.bean.** { *; }
 
+# 订阅：列表与检测/缓存记录都靠 Gson 落盘，字段名不能被混淆，否则升级后旧数据读不回来
+-keep class com.fongmi.android.tv.api.SubscriptionStore { *; }
+-keep class com.fongmi.android.tv.api.SubscriptionCache$* { *; }
+-keep class com.fongmi.android.tv.api.SubscriptionChecker$* { *; }
+
 -keep class com.fongmi.android.tv.ui.activity.WebActivity {
   public static boolean openWeb(java.lang.String);
   public static java.lang.String getUserAgent();
