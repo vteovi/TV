@@ -5,16 +5,18 @@ name: Build APK
 # 这个仓库有 4 个「不在 git 里」的前置文件，云端必须补齐，否则编不过：
 #   1. app/libs/lib-mpvplayer-release.aar   —— media3 + mpv 播放器（原作者自己编的，没公开）
 #   2. app/libs/lib-decoder-ffmpeg-release.aar
-#   3. debug.jks                            —— 签名（.gitignore 里排除了 *.jks）
+#   3. release.jks                          —— 签名（.gitignore 里排除了 *.jks）
 #   4. local.properties                     —— app/build.gradle 直接读它，缺了配置阶段就报错
-# 第 1、2 项用仓库 Secret 里放的直链下载；第 3 项用 Secret 放 base64，没配就临时生成一个。
+# 第 1、2 项用仓库 Secret 里放的直链下载；第 3 项用 Secret 放 release.jks 的 base64。
+# 签名必须和本机用的是同一把钥匙，否则云端出的 APK 装不上（或无法覆盖升级本机版本）。
 #
 # 需要的 Secrets：
-#   MPV_AAR_URL        lib-mpvplayer-release.aar 的下载直链
-#   FFMPEG_AAR_URL     lib-decoder-ffmpeg-release.aar 的下载直链
-#   SIGNING_KEYSTORE_B64  （可选）debug.jks 的 base64；不配则用临时签名
+#   MPV_AAR_URL           lib-mpvplayer-release.aar 的下载直链
+#   FFMPEG_AAR_URL        lib-decoder-ffmpeg-release.aar 的下载直链
+#   SIGNING_KEYSTORE_B64  release.jks 的 base64（生成命令见下）
 #
-# 注意：临时签名的 APK 和本机签名的 APK 签名不同，不能覆盖安装，只能卸载重装。
+#   base64 -w0 release.jks        # Linux / macOS
+#   [Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks"))   # PowerShell
 
 on:
   workflow_dispatch:
@@ -91,21 +93,19 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > debug.jks
-          else
-            echo "::warning::未配置 SIGNING_KEYSTORE_B64，使用临时签名，产物不能覆盖安装"
-            keytool -genkeypair -v -keystore debug.jks -storepass debug123 -keypass debug123 \
-              -alias debug -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=TV Debug, OU=Dev, O=Local, L=NA, S=NA, C=CN" > /dev/null
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::未配置 SIGNING_KEYSTORE_B64：把本地仓库根目录的 release.jks 转成 base64 存进去"
+            exit 1
           fi
-          # storeFile 相对 app/ 解析，keystore 放在仓库根目录，所以这里写 ../debug.jks
+          echo "$KEYSTORE_B64" | base64 -d > release.jks
+          ls -l release.jks
+          # storeFile 相对 app/ 解析，keystore 放在仓库根目录，所以这里写 ../release.jks
           cat > local.properties <<EOF
           sdk.dir=$ANDROID_HOME
-          storeFile=../debug.jks
-          keyAlias=debug
-          keyPassword=debug123
-          storePassword=debug123
+          storeFile=../release.jks
+          keyAlias=vteovi
+          keyPassword=vteovi2026
+          storePassword=vteovi2026
           EOF
           cat local.properties
 
