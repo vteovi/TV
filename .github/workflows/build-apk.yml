@@ -1,0 +1,130 @@
+name: Build APK
+
+# 云端打包：GitHub 的 runner 上跑 ./gradlew assemble*Release。
+#
+# 这个仓库有 4 个「不在 git 里」的前置文件，云端必须补齐，否则编不过：
+#   1. app/libs/lib-mpvplayer-release.aar   —— media3 + mpv 播放器（原作者自己编的，没公开）
+#   2. app/libs/lib-decoder-ffmpeg-release.aar
+#   3. debug.jks                            —— 签名（.gitignore 里排除了 *.jks）
+#   4. local.properties                     —— app/build.gradle 直接读它，缺了配置阶段就报错
+# 第 1、2 项用仓库 Secret 里放的直链下载；第 3 项用 Secret 放 base64，没配就临时生成一个。
+#
+# 需要的 Secrets：
+#   MPV_AAR_URL        lib-mpvplayer-release.aar 的下载直链
+#   FFMPEG_AAR_URL     lib-decoder-ffmpeg-release.aar 的下载直链
+#   SIGNING_KEYSTORE_B64  （可选）debug.jks 的 base64；不配则用临时签名
+#
+# 注意：临时签名的 APK 和本机签名的 APK 签名不同，不能覆盖安装，只能卸载重装。
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 构建目标
+        type: choice
+        options:
+          - both
+          - mobile
+          - leanback
+        default: both
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: 准备 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 准备 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装 SDK 组件
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+
+      - name: 补媒体库 AAR
+        env:
+          MPV_AAR_URL: ${{ secrets.MPV_AAR_URL }}
+          FFMPEG_AAR_URL: ${{ secrets.FFMPEG_AAR_URL }}
+        run: |
+          mkdir -p app/libs
+          fetch() {
+            local name="$1" url="$2"
+            if [ -s "app/libs/$name" ]; then
+              echo "已存在 app/libs/$name，跳过下载"
+              return 0
+            fi
+            if [ -z "$url" ]; then
+              echo "::error::缺少 $name：仓库里没有这个文件，也没有配置对应的 Secret 直链"
+              return 1
+            fi
+            echo "下载 $name"
+            curl -fL --retry 3 --retry-delay 2 "$url" -o "app/libs/$name"
+            ls -l "app/libs/$name"
+          }
+          fetch lib-mpvplayer-release.aar "$MPV_AAR_URL"
+          fetch lib-decoder-ffmpeg-release.aar "$FFMPEG_AAR_URL"
+
+      - name: 准备签名与 local.properties
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > debug.jks
+          else
+            echo "::warning::未配置 SIGNING_KEYSTORE_B64，使用临时签名，产物不能覆盖安装"
+            keytool -genkeypair -v -keystore debug.jks -storepass debug123 -keypass debug123 \
+              -alias debug -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=TV Debug, OU=Dev, O=Local, L=NA, S=NA, C=CN" > /dev/null
+          fi
+          # storeFile 相对 app/ 解析，keystore 放在仓库根目录，所以这里写 ../debug.jks
+          cat > local.properties <<EOF
+          sdk.dir=$ANDROID_HOME
+          storeFile=../debug.jks
+          keyAlias=debug
+          keyPassword=debug123
+          storePassword=debug123
+          EOF
+          cat local.properties
+
+      - name: 编译 APK
+        run: |
+          case "${{ github.event.inputs.target || 'both' }}" in
+            mobile)   TASKS="assembleMobileRelease" ;;
+            leanback) TASKS="assembleLeanbackRelease" ;;
+            *)        TASKS="assembleMobileRelease assembleLeanbackRelease" ;;
+          esac
+          echo "构建任务：$TASKS"
+          ./gradlew $TASKS --stacktrace
+
+      - name: 收集产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/release/*.apk
+            Release/apk/*.apk
+          if-no-files-found: warn
