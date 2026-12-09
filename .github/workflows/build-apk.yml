@@ -1,0 +1,104 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64_v8a
+            task: assembleMobilePythonArm64_v8aRelease
+          - abi: armeabi_v7a
+            task: assembleMobilePythonArmeabi_v7aRelease
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 安装 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装 SDK 平台与构建工具
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;33.0.2" "platform-tools"
+
+      - name: 缓存 Gradle 与 Chaquopy
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.chaquo
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: 下载 FongMi/media 源码
+        env:
+          MEDIA_SHA: 9939d77d146d9d5e85c5dbb8844fabc6d87401a3
+        run: |
+          set -e
+          URL="https://codeload.github.com/FongMi/media/tar.gz/${MEDIA_SHA}"
+          curl -fL --retry 3 --retry-delay 5 --connect-timeout 30 -o media.tar.gz "$URL" \
+            || curl -fL --retry 3 --retry-delay 5 -o media.tar.gz "https://gh-proxy.com/${URL}"
+          mkdir -p media
+          tar -xzf media.tar.gz --strip-components=1 -C media
+          rm -f media.tar.gz
+          test -f media/core_settings.gradle
+          echo "media 源码就绪：$(du -sh media | cut -f1)"
+
+      - name: 写入 local.properties
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "sdk.dir=$SDK"                 > local.properties
+          echo "storeFile=../release.jks"    >> local.properties
+          echo "keyAlias=vteovi"             >> local.properties
+          echo "keyPassword=vteovi2026"      >> local.properties
+          echo "storePassword=vteovi2026"    >> local.properties
+          cat local.properties
+
+      - name: 构建 APK
+        env:
+          MEDIA_DIR: ${{ github.workspace }}/media
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=120000"
+        run: |
+          chmod +x gradlew
+          ./gradlew ${{ matrix.task }} --no-daemon --console=plain
+
+      - name: 整理产物
+        run: |
+          mkdir -p out
+          find app/build/outputs/apk -name "*.apk" -exec cp {} out/ \;
+          ls -lh out
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: VTV-${{ matrix.abi }}
+          path: out/*.apk
+          retention-days: 30
+
+      - name: 发布到 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
+          generate_release_notes: true

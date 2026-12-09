@@ -31,6 +31,7 @@ import com.fongmi.android.tv.impl.ProxyCallback;
 import com.fongmi.android.tv.impl.SiteCallback;
 import com.fongmi.android.tv.player.Source;
 import com.fongmi.android.tv.ui.activity.MainActivity;
+import com.fongmi.android.tv.ui.activity.SubscriptionActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
@@ -115,6 +116,7 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
     @Override
     protected void initEvent() {
         mBinding.vod.setOnClickListener(this::onVod);
+        mBinding.subscription.setOnClickListener(this::onSubscription);
         mBinding.live.setOnClickListener(this::onLive);
         mBinding.wall.setOnClickListener(this::onWall);
         mBinding.proxy.setOnClickListener(this::onProxy);
@@ -251,6 +253,10 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
 
     private void onVodHome(View view) {
         SiteDialog.create(this).all().show();
+    }
+
+    private void onSubscription(View view) {
+        startActivity(new Intent(requireActivity(), SubscriptionActivity.class));
     }
 
     private void onLiveHome(View view) {

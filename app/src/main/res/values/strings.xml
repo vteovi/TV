@@ -1,7 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="http://schemas.android.com/apk/res-auto" tools:ignore="MissingTranslation">
 
     <!-- App -->
-    <string name="app_name">TV</string>
+    <string name="app_name">VTV</string>
 
     <!-- Vod -->
     <string name="vod_last">Last seen <xliff:g name="name">%s</xliff:g></string>
@@ -194,4 +194,59 @@
         <item>TCP</item>
     </string-array>
 
-</resources>
+    <!-- 源管理页 -->
+    <string name="subs_title">Source manager</string>
+    <string name="subs_add">Add</string>
+    <string name="subs_tab_vod">VOD</string>
+    <string name="subs_tab_live">Live</string>
+    <string name="subs_use">Use</string>
+    <string name="subs_in_use">In use</string>
+    <string name="subs_cache">Cache</string>
+    <string name="subs_recache">Update cache</string>
+    <string name="subs_cached">Cached</string>
+    <string name="subs_cached_at">cached at %s</string>
+    <string name="subs_cached_count">%d cached</string>
+    <string name="subs_with_spider">with jar</string>
+    <string name="subs_not_cached">Not cached</string>
+    <string name="subs_site_count">%d items</string>
+    <string name="subs_live_count">%d live</string>
+    <string name="subs_check_text">%d lines</string>
+    <string name="subs_check_all">Check all</string>
+    <string name="subs_check_stop">Stop</string>
+    <string name="subs_check_ok">Available</string>
+    <string name="subs_check_fail">Failed: %s</string>
+    <string name="subs_checking">Checking…</string>
+    <string name="subs_check_waiting">Waiting</string>
+    <string name="subs_checking_name">checking %s</string>
+    <string name="subs_check_result">ok %1$d / fail %2$d</string>
+    <string name="subs_add_vod">Add VOD source</string>
+    <string name="subs_add_live">Add live source</string>
+    <string name="subs_hint_name">Name (optional)</string>
+    <string name="subs_hint_url">Config URL</string>
+    <string name="subs_url_required">URL is required</string>
+    <string name="subs_exist">Already in the list</string>
+    <string name="subs_switched">Source switched</string>
+    <string name="subs_switch_failed">Switch failed</string>
+    <string name="subs_cache_fetching">Downloading…</string>
+    <string name="subs_cache_done">Cached: %s</string>
+    <string name="subs_cache_failed">Cache failed: %s</string>
+    <string name="subs_rename">Rename</string>
+    <string name="subs_top">Pin to top</string>
+    <string name="subs_untop">Unpin</string>
+    <string name="subs_check_one">Check</string>
+    <string name="subs_clear_cache">Clear cache</string>
+    <string name="subs_delete">Delete</string>
+    <string name="subs_delete_confirm">Delete %s ?</string>
+    <string name="subs_cache_cleared">Cache cleared</string>
+    <string name="subs_check_busy">A check is already running</string>
+    <string name="subs_cache_not_supported">This source cannot be cached</string>
+    <string name="subs_cache_empty">Empty config</string>
+    <string name="subs_cache_invalid">Invalid config</string>
+    <string name="subs_cache_depot">This is a depot config, add its sub lines instead</string>
+    <string name="subs_cache_write_failed">Write failed</string>
+    <string name="subs_config_msg">Server says: %s</string>
+    <string name="subs_check_no_live">No live source</string>
+    <string name="subs_check_no_site">No site</string>
+    <string name="subs_check_no_line">No line</string>
+    <string name="subs_check_line_count">%d lines</string>
+    <string name="subs_check_text_count">%d channels</string></resources>

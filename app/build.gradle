@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+def keystoreProperties = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) localFile.withInputStream { keystoreProperties.load(it) }
+
 android {
     namespace 'com.fongmi.android.tv'
 
@@ -9,16 +13,25 @@ android {
     flavorDimensions = ["mode", "api", "abi"]
 
     defaultConfig {
-        applicationId "com.fongmi.android.tv"
+        applicationId "com.vteovi.tv"
         minSdk 21
         //noinspection ExpiredTargetSdkVersion
         targetSdk 28
-        versionCode 241
-        versionName "0629"
+        versionCode 600
+        versionName "6.0.0"
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments = ["room.schemaLocation": "$projectDir/schemas".toString()]
             }
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile keystoreProperties.getProperty('storeFile') != null ? project.file(keystoreProperties.getProperty('storeFile')) : rootProject.file('release.jks')
+            storePassword keystoreProperties.getProperty('storePassword', '')
+            keyAlias keystoreProperties.getProperty('keyAlias', '')
+            keyPassword keystoreProperties.getProperty('keyPassword', '')
         }
     }
 
@@ -59,6 +72,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystoreProperties.getProperty('storeFile') != null) signingConfig signingConfigs.release
         }
     }
 

@@ -5,4 +5,9 @@
     <color name="accent">@color/blue_500</color>
     <color name="indicator">@color/white_80</color>
 
+    <color name="subs_green">#66BB6A</color>
+    <color name="subs_red">#EF5350</color>
+    <color name="subs_gray">#B0BEC5</color>
+    <color name="subs_blue">#64B5F6</color>
+
 </resources>

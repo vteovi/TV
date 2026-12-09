@@ -1,7 +1,7 @@
 <resources xmlns:xliff="http://schemas.android.com/apk/res-auto">
 
     <!-- App -->
-    <string name="app_name">影视</string>
+    <string name="app_name">VTV影视</string>
 
     <!-- Vod -->
     <string name="vod_last">上次看到<xliff:g name="name">%s</xliff:g></string>
@@ -189,4 +189,59 @@
         <item>TCP</item>
     </string-array>
 
-</resources>
+    <!-- 源管理页 -->
+    <string name="subs_title">源管理</string>
+    <string name="subs_add">添加</string>
+    <string name="subs_tab_vod">点播源</string>
+    <string name="subs_tab_live">直播源</string>
+    <string name="subs_use">使用</string>
+    <string name="subs_in_use">使用中</string>
+    <string name="subs_cache">缓存</string>
+    <string name="subs_recache">重新缓存</string>
+    <string name="subs_cached">已缓存</string>
+    <string name="subs_cached_at">缓存于 %s</string>
+    <string name="subs_cached_count">已缓存 %d 条</string>
+    <string name="subs_with_spider">含爬虫</string>
+    <string name="subs_not_cached">未缓存</string>
+    <string name="subs_site_count">%d 个站点</string>
+    <string name="subs_live_count">%d 个直播源</string>
+    <string name="subs_check_text">%d 行</string>
+    <string name="subs_check_all">全部检测</string>
+    <string name="subs_check_stop">停止</string>
+    <string name="subs_check_ok">可用</string>
+    <string name="subs_check_fail">不可用：%s</string>
+    <string name="subs_checking">检测中…</string>
+    <string name="subs_check_waiting">排队中</string>
+    <string name="subs_checking_name">正在检测 %s</string>
+    <string name="subs_check_result">可用 %1$d / 不可用 %2$d</string>
+    <string name="subs_add_vod">添加点播源</string>
+    <string name="subs_add_live">添加直播源</string>
+    <string name="subs_hint_name">名称（可空）</string>
+    <string name="subs_hint_url">配置地址</string>
+    <string name="subs_url_required">请填写地址</string>
+    <string name="subs_exist">列表里已经有了</string>
+    <string name="subs_switched">已切换</string>
+    <string name="subs_switch_failed">切换失败</string>
+    <string name="subs_cache_fetching">正在下载…</string>
+    <string name="subs_cache_done">已缓存：%s</string>
+    <string name="subs_cache_failed">缓存失败：%s</string>
+    <string name="subs_rename">重命名</string>
+    <string name="subs_top">置顶</string>
+    <string name="subs_untop">取消置顶</string>
+    <string name="subs_check_one">检测</string>
+    <string name="subs_clear_cache">清除缓存</string>
+    <string name="subs_delete">删除</string>
+    <string name="subs_delete_confirm">删除 %s ?</string>
+    <string name="subs_cache_cleared">缓存已清除</string>
+    <string name="subs_check_busy">正在检测中，请稍候</string>
+    <string name="subs_cache_not_supported">这条源不支持缓存</string>
+    <string name="subs_cache_empty">配置内容为空</string>
+    <string name="subs_cache_invalid">不是有效的配置</string>
+    <string name="subs_cache_depot">这是仓库配置，请添加里面的分支线路</string>
+    <string name="subs_cache_write_failed">写入失败</string>
+    <string name="subs_config_msg">服务器返回：%s</string>
+    <string name="subs_check_no_live">没有直播源</string>
+    <string name="subs_check_no_site">没有站点</string>
+    <string name="subs_check_no_line">没有线路</string>
+    <string name="subs_check_line_count">%d 条线路</string>
+    <string name="subs_check_text_count">%d 个频道</string></resources>

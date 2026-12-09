@@ -1,7 +1,7 @@
 <resources xmlns:xliff="http://schemas.android.com/apk/res-auto">
 
     <!-- App -->
-    <string name="app_name">影視</string>
+    <string name="app_name">VTV影視</string>
 
     <!-- Vod -->
     <string name="vod_last">上次看到<xliff:g name="name">%s</xliff:g></string>
@@ -189,4 +189,59 @@
         <item>TCP</item>
     </string-array>
 
-</resources>
+    <!-- 源管理頁 -->
+    <string name="subs_title">源管理</string>
+    <string name="subs_add">新增</string>
+    <string name="subs_tab_vod">點播源</string>
+    <string name="subs_tab_live">直播源</string>
+    <string name="subs_use">使用</string>
+    <string name="subs_in_use">使用中</string>
+    <string name="subs_cache">快取</string>
+    <string name="subs_recache">重新快取</string>
+    <string name="subs_cached">已快取</string>
+    <string name="subs_cached_at">快取於 %s</string>
+    <string name="subs_cached_count">已快取 %d 條</string>
+    <string name="subs_with_spider">含爬蟲</string>
+    <string name="subs_not_cached">未快取</string>
+    <string name="subs_site_count">%d 個站點</string>
+    <string name="subs_live_count">%d 個直播源</string>
+    <string name="subs_check_text">%d 行</string>
+    <string name="subs_check_all">全部檢測</string>
+    <string name="subs_check_stop">停止</string>
+    <string name="subs_check_ok">可用</string>
+    <string name="subs_check_fail">不可用：%s</string>
+    <string name="subs_checking">檢測中…</string>
+    <string name="subs_check_waiting">排隊中</string>
+    <string name="subs_checking_name">正在檢測 %s</string>
+    <string name="subs_check_result">可用 %1$d / 不可用 %2$d</string>
+    <string name="subs_add_vod">新增點播源</string>
+    <string name="subs_add_live">新增直播源</string>
+    <string name="subs_hint_name">名稱（可空）</string>
+    <string name="subs_hint_url">設定位址</string>
+    <string name="subs_url_required">請填寫位址</string>
+    <string name="subs_exist">清單裡已經有了</string>
+    <string name="subs_switched">已切換</string>
+    <string name="subs_switch_failed">切換失敗</string>
+    <string name="subs_cache_fetching">正在下載…</string>
+    <string name="subs_cache_done">已快取：%s</string>
+    <string name="subs_cache_failed">快取失敗：%s</string>
+    <string name="subs_rename">重新命名</string>
+    <string name="subs_top">置頂</string>
+    <string name="subs_untop">取消置頂</string>
+    <string name="subs_check_one">檢測</string>
+    <string name="subs_clear_cache">清除快取</string>
+    <string name="subs_delete">刪除</string>
+    <string name="subs_delete_confirm">刪除 %s ?</string>
+    <string name="subs_cache_cleared">快取已清除</string>
+    <string name="subs_check_busy">正在檢測中，請稍候</string>
+    <string name="subs_cache_not_supported">這條源不支援快取</string>
+    <string name="subs_cache_empty">設定內容為空</string>
+    <string name="subs_cache_invalid">不是有效的設定</string>
+    <string name="subs_cache_depot">這是倉庫設定，請加入裡面的分支線路</string>
+    <string name="subs_cache_write_failed">寫入失敗</string>
+    <string name="subs_config_msg">伺服器回傳：%s</string>
+    <string name="subs_check_no_live">沒有直播源</string>
+    <string name="subs_check_no_site">沒有站點</string>
+    <string name="subs_check_no_line">沒有線路</string>
+    <string name="subs_check_line_count">%d 條線路</string>
+    <string name="subs_check_text_count">%d 個頻道</string></resources>
