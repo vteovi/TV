@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.abi }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
@@ -28,11 +28,22 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      - name: 释放磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/system-images \
+                      /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk/*/sources 2>/dev/null || true
+          df -h / | tail -1
+
       - name: 安装 JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: 安装 Python 3.8（Chaquopy 编译用）
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
 
       - name: 准备 Android SDK
         run: |
@@ -89,7 +100,21 @@ jobs:
           GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=120000"
         run: |
           chmod +x gradlew
-          ./gradlew ${{ matrix.task }} --no-daemon --console=plain
+          set -o pipefail
+          ./gradlew ${{ matrix.task }} --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: 失败时回传日志
+        if: failure()
+        continue-on-error: true
+        run: |
+          git checkout -B ci-log-${{ matrix.abi }}
+          mkdir -p ci-log
+          tail -n 1500 build.log > ci-log/latest.log 2>/dev/null || echo "无 build.log" > ci-log/latest.log
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add -f ci-log/latest.log
+          git commit -m "CI 失败日志 ${{ matrix.abi }}" || true
+          git push -f origin ci-log-${{ matrix.abi }}
 
       - name: 整理产物
         run: |
