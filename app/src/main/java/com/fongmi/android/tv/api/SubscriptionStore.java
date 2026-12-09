@@ -12,43 +12,57 @@ import com.google.gson.reflect.TypeToken;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * 订阅列表的持久化（存在默认 SharedPreferences 里的一串 JSON，不占数据库表）。
+ * 源列表的持久化（存在默认 SharedPreferences 里的一串 JSON，不占数据库表）。
  *
- * <p>选中状态不在这里存：当前用哪一条以 {@code VodConfig} 正在加载的配置地址为准，
- * 这样设置页里换配置、网页遥控推配置都不会和订阅列表对不上。</p>
+ * <p>点播源与直播源各存一份：点播沿用旧的 {@code subscriptions_v1} 键（历史数据直接可用），
+ * 直播用 {@code subscriptions_live_v1}。两个列表互不影响，切 Tab 不会串数据。</p>
+ *
+ * <p>选中状态不在这里存：当前用哪一条以 {@code VodConfig} / {@code LiveConfig}
+ * 正在加载的配置地址为准，这样设置页里换配置、网页遥控推配置都不会和列表对不上。</p>
  */
 public final class SubscriptionStore {
 
-    private static final String KEY = "subscriptions_v1";
+    private static final String KEY_VOD = "subscriptions_v1";
+    private static final String KEY_LIVE = "subscriptions_live_v1";
     private static final Type TYPE = new TypeToken<List<Subscription>>() {
     }.getType();
 
-    private static List<Subscription> cache;
+    private static final Map<Integer, List<Subscription>> cache = new HashMap<>();
 
     private SubscriptionStore() {
     }
 
-    public static synchronized List<Subscription> getAll() {
-        if (cache == null) cache = load();
-        return new ArrayList<>(cache);
+    private static String key(int type) {
+        return type == Subscription.TYPE_LIVE ? KEY_LIVE : KEY_VOD;
     }
 
-    public static synchronized void save(List<Subscription> items) {
-        cache = new ArrayList<>(items == null ? Collections.emptyList() : items);
-        cache.removeIf(item -> TextUtils.isEmpty(item.getUrl()));
-        Prefers.put(KEY, App.gson().toJson(cache, TYPE));
+    public static synchronized List<Subscription> getAll(int type) {
+        int key = normalize(type);
+        if (!cache.containsKey(key)) cache.put(key, load(key));
+        return new ArrayList<>(cache.get(key));
     }
 
-    private static List<Subscription> load() {
+    public static synchronized void save(int type, List<Subscription> items) {
+        int key = normalize(type);
+        List<Subscription> saved = new ArrayList<>(items == null ? Collections.emptyList() : items);
+        saved.removeIf(item -> TextUtils.isEmpty(item.getUrl()));
+        for (Subscription item : saved) item.setType(key);
+        cache.put(key, saved);
+        Prefers.put(key(key), App.gson().toJson(saved, TYPE));
+    }
+
+    private static List<Subscription> load(int type) {
         List<Subscription> items = new ArrayList<>();
         try {
-            String json = Prefers.getString(KEY);
+            String json = Prefers.getString(key(type));
             if (!TextUtils.isEmpty(json)) {
                 List<Subscription> saved = App.gson().fromJson(json, TYPE);
                 if (saved != null) {
@@ -56,53 +70,58 @@ public final class SubscriptionStore {
                     for (Subscription item : saved) {
                         if (item == null || TextUtils.isEmpty(item.getUrl())) continue;
                         if (!keys.add(item.key())) continue;
+                        // 老数据没有 type 字段，读出来按当前列表的类型补上
+                        item.setType(type);
                         items.add(item);
                     }
                 }
             }
         } catch (Throwable ignored) {
-            // 旧数据格式不对就当没有，别让订阅页起不来
+            // 旧数据格式不对就当没有，别让页面起不来
         }
         return items;
     }
 
     /**
-     * 列表里没有任何订阅时，把「当前正在用的配置地址」补成第一条订阅，
-     * 这样打开订阅页就有一个可以缓存/检测的对象，而不是空列表。
+     * 列表里没有任何源时，把「当前正在用的配置地址」补成第一条，
+     * 这样打开页面就有一个可以缓存/检测的对象，而不是空列表。
      *
-     * <p>只在用户从没动过订阅列表时补一次：用户主动把列表删空以后，
+     * <p>只在用户从没动过这个列表时补一次：用户主动把列表删空以后，
      * 不该每次进页面又把当前配置塞回来。</p>
      */
-    public static synchronized void ensureSeed() {
-        if (!TextUtils.isEmpty(Prefers.getString(KEY))) return;
-        Config config = Config.vod();
+    public static synchronized void ensureSeed(int type) {
+        int key = normalize(type);
+        if (!TextUtils.isEmpty(Prefers.getString(key(key)))) return;
+        Config config = type == Subscription.TYPE_LIVE ? Config.live() : Config.vod();
         if (config.isEmpty()) return;
-        Subscription item = new Subscription(config.getName(), config.getUrl());
-        save(Collections.singletonList(item));
+        save(key, Collections.singletonList(new Subscription(key, config.getName(), config.getUrl())));
     }
 
-    public static synchronized Subscription find(String url) {
+    public static synchronized Subscription find(int type, String url) {
         if (TextUtils.isEmpty(url)) return null;
-        for (Subscription item : getAll()) if (item.equalsUrl(url)) return item;
+        for (Subscription item : getAll(type)) if (item.equalsUrl(url)) return item;
         return null;
     }
 
-    public static synchronized boolean contains(String url) {
-        return find(url) != null;
+    public static synchronized boolean contains(int type, String url) {
+        return find(type, url) != null;
     }
 
-    public static synchronized void add(Subscription item) {
+    public static synchronized void add(int type, Subscription item) {
         if (item == null || TextUtils.isEmpty(item.getUrl())) return;
-        if (contains(item.getUrl())) return;
-        List<Subscription> items = getAll();
+        int key = normalize(type);
+        if (contains(key, item.getUrl())) return;
+        List<Subscription> items = getAll(key);
+        item.setType(key);
         items.add(item);
-        save(items);
+        save(key, items);
     }
 
-    public static synchronized void remove(String url) {
-        List<Subscription> items = getAll();
+    public static synchronized void remove(int type, String url) {
+        int key = normalize(type);
+        List<Subscription> items = getAll(key);
         items.removeIf(item -> item.equalsUrl(url));
-        save(items);
+        save(key, items);
     }
 
     /** 置顶的在上面；其余保持原有顺序（稳定排序） */
@@ -133,5 +152,9 @@ public final class SubscriptionStore {
 
     public static boolean isCheckable(String url) {
         return isRemote(url);
+    }
+
+    private static int normalize(int type) {
+        return type == Subscription.TYPE_LIVE ? Subscription.TYPE_LIVE : Subscription.TYPE_VOD;
     }
 }

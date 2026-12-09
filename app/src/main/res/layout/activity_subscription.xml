@@ -15,7 +15,28 @@
         app:title="@string/subs_title"
         app:titleTextAppearance="@style/ToolbarTextAppearance" />
 
-    <!-- 加载状态条：选中订阅/缓存时的进度，只占一行，不挡列表 -->
+    <!-- 点播源 / 直播源两个 Tab：列表、缓存与检测都按类型分开 -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:tabGravity="fill"
+        app:tabMode="fixed">
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/subs_tab_vod" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/subs_tab_live" />
+
+    </com.google.android.material.tabs.TabLayout>
+
+    <!-- 加载状态条：选中源/缓存时的进度，只占一行，不挡列表 -->
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/loadBar"
         android:layout_width="match_parent"

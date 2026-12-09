@@ -688,7 +688,14 @@
 
     <!-- 訂閱 -->
     <string name="home_subscription">訂閱</string>
-    <string name="subs_title">訂閱</string>
+    <string name="subs_title">源管理</string>
+<string name="subs_tab_vod">點播源</string>
+<string name="subs_tab_live">直播源</string>
+<string name="subs_live_count">%1$d 個直播源</string>
+<string name="subs_check_no_live">設定裡沒有直播源</string>
+<string name="subs_check_text">文字源</string>
+<string name="subs_check_text_count">%1$d 個頻道（文字源）</string>
+<string name="subs_check_other_running">正在檢測另一類源…</string>
     <string name="subs_add">新增</string>
     <string name="subs_add_title">新增訂閱</string>
     <string name="subs_add_name">名稱</string>
@@ -703,7 +710,7 @@
     <string name="subs_add_read_failed">讀取訂閱失敗：%1$s</string>
     <string name="subs_add_imported">已匯入 %1$d 條線路</string>
     <string name="subs_add_import_none">選取的線路都已存在</string>
-    <string name="subs_empty">還沒有訂閱</string>
+    <string name="subs_empty">還沒有源</string>
     <string name="subs_empty_hint">點右上角「新增」新增一筆</string>
     <string name="subs_current">目前使用</string>
     <string name="subs_cached">已快取</string>

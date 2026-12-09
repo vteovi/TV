@@ -725,7 +725,14 @@
 
     <!-- Subscription -->
     <string name="home_subscription">Subscription</string>
-    <string name="subs_title">Subscriptions</string>
+    <string name="subs_title">Sources</string>
+<string name="subs_tab_vod">VOD</string>
+<string name="subs_tab_live">Live</string>
+<string name="subs_live_count">%1$d live sources</string>
+<string name="subs_check_no_live">No live source in config</string>
+<string name="subs_check_text">Text source</string>
+<string name="subs_check_text_count">%1$d channels (text source)</string>
+<string name="subs_check_other_running">Checking the other source type…</string>
     <string name="subs_add">Add</string>
     <string name="subs_add_title">Add subscription</string>
     <string name="subs_add_name">Name</string>
@@ -740,7 +747,7 @@
     <string name="subs_add_read_failed">Can\'t read the subscription: %1$s</string>
     <string name="subs_add_imported">Imported %1$d lines</string>
     <string name="subs_add_import_none">All selected lines already exist</string>
-    <string name="subs_empty">No subscriptions yet</string>
+    <string name="subs_empty">No sources yet</string>
     <string name="subs_empty_hint">Add one from the top right</string>
     <string name="subs_current">In use</string>
     <string name="subs_cached">Cached</string>

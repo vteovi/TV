@@ -85,12 +85,12 @@ public class SubscriptionAdapter extends RecyclerView.Adapter<SubscriptionAdapte
         holder.binding.current.setVisibility(selected ? View.VISIBLE : View.GONE);
         holder.binding.pin.setVisibility(item.isTop() ? View.VISIBLE : View.GONE);
 
-        boolean cached = SubscriptionCache.isCached(item.getUrl());
-        boolean canCache = SubscriptionCache.canCache(item.getUrl());
+        boolean cached = SubscriptionCache.isCached(item.getType(), item.getUrl());
+        boolean canCache = SubscriptionCache.canCache(item.getType(), item.getUrl());
         holder.binding.cache.setVisibility(canCache ? View.VISIBLE : View.GONE);
         holder.binding.cache.setText(cached ? R.string.subs_cache_again : R.string.subs_cache);
         holder.binding.cache.setEnabled(!item.getUrl().equals(cachingUrl));
-        holder.binding.cacheInfo.setText(cached ? SubscriptionCache.describe(item.getUrl()) : "");
+        holder.binding.cacheInfo.setText(cached ? SubscriptionCache.describe(item.getType(), item.getUrl()) : "");
 
         bindStatus(holder, item, selected);
         holder.binding.card.setOnFocusChangeListener((view, focused) -> applyStroke(holder, selected, focused));
@@ -114,7 +114,7 @@ public class SubscriptionAdapter extends RecyclerView.Adapter<SubscriptionAdapte
             holder.binding.status.setText(url.equals(cachingUrl) ? R.string.subs_caching : R.string.subs_loading_short);
             return;
         }
-        SubscriptionChecker.Item check = SubscriptionChecker.get().getItem(url);
+        SubscriptionChecker.Item check = SubscriptionChecker.get().getItem(item.getType(), url);
         if (check == null || check.state == SubscriptionChecker.STATE_NONE || check.state == SubscriptionChecker.STATE_WAITING) {
             holder.binding.status.setVisibility(View.GONE);
             return;

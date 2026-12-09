@@ -3,6 +3,7 @@ package com.fongmi.android.tv.api.config;
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.api.LiveApi;
+import com.fongmi.android.tv.api.SubscriptionCache;
 import com.fongmi.android.tv.api.loader.BaseLoader;
 import com.fongmi.android.tv.api.parser.LiveParser;
 import com.fongmi.android.tv.bean.Channel;
@@ -12,6 +13,7 @@ import com.fongmi.android.tv.bean.Group;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Rule;
+import com.fongmi.android.tv.bean.Subscription;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.impl.Callback;
@@ -116,7 +118,10 @@ public class LiveConfig extends BaseConfig {
 
     @Override
     protected void load(Config config) throws Throwable {
-        Decoder.Content content = Decoder.load(UrlUtil.convert(config.getUrl()), TAG, Auth.Context.NONE);
+        // 源管理页里显式缓存过的直播源：直接读本地那份，不联网也不在后台刷新。
+        // 点播与直播各存各的缓存，互不影响。
+        String cached = SubscriptionCache.readCached(Subscription.TYPE_LIVE, config.getUrl());
+        Decoder.Content content = cached == null ? Decoder.load(UrlUtil.convert(config.getUrl()), TAG, Auth.Context.NONE) : new Decoder.Content(cached, config.getUrl(), null, true);
         String json = content.text();
         if (Json.isObj(json)) checkJson(config, Json.parse(json).getAsJsonObject());
         else parseText(config, content);

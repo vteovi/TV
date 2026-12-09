@@ -26,6 +26,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SubscriptionCache;
 import com.fongmi.android.tv.api.SubscriptionChecker;
 import com.fongmi.android.tv.api.SubscriptionStore;
+import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Depot;
@@ -45,6 +46,7 @@ import com.github.catvod.utils.Json;
 import com.github.catvod.utils.Task;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.tabs.TabLayout;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -59,17 +61,19 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 订阅页：管理多条配置地址，负责下载缓存、缓存直读与可用性检测。
+ * 源管理页：点播源与直播源分两个 Tab，各自管理配置地址，负责下载缓存、缓存直读与可用性检测。
  *
- * <p>三件事都围绕「一条订阅就是一个配置地址」展开：</p>
+ * <p>三件事都围绕「一条源就是一个配置地址」展开：</p>
  * <ul>
- *     <li><b>缓存</b>：把配置 JSON 与它依赖的爬虫 jar 提前落到本地，之后切过去直接读本地，
- *     不联网也不后台刷新；点「清除缓存」恢复联网加载。</li>
+ *     <li><b>缓存</b>：把配置内容（点播 JSON / 直播 JSON 或 txt、m3u）与它依赖的爬虫 jar
+ *     提前落到本地，之后切过去直接读本地，不联网也不后台刷新；点「清除缓存」恢复联网加载。</li>
  *     <li><b>检测</b>：复用 App 自己的加载链路（取配置→解密→解析）逐条验证，
  *     整轮检测在应用级单例里串行跑，离开页面也继续。</li>
- *     <li><b>切换</b>：选中即交给 {@code VodConfig} 正式加载，加载完成才更新“当前使用”，
- *     失败也不会把列表里的选择标记留在错误的位置。</li>
+ *     <li><b>切换</b>：选中即交给 {@code VodConfig} / {@code LiveConfig} 正式加载，
+ *     加载完成才更新“当前使用”，失败也不会把列表里的选择标记留在错误的位置。</li>
  * </ul>
+ *
+ * <p>两个 Tab 的列表、缓存记录、检测结果都按类型分开存，互不覆盖。</p>
  */
 public class SubscriptionActivity extends BaseActivity implements SubscriptionChecker.Listener, SubscriptionAdapter.OnClickListener {
 
@@ -91,6 +95,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     private final Runnable hideLoadTask = this::clearLoadStatus;
 
     private final List<Subscription> items = new ArrayList<>();
+    private int type = Subscription.TYPE_VOD;
     private String selectedUrl = "";
     private String loadingUrl;
     private String cachingUrl;
@@ -122,16 +127,46 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     protected void initView(Bundle savedInstanceState) {
         setSupportActionBar(mBinding.toolbar);
         setRecyclerView();
+        setTabs();
         mBinding.checkAction.setOnClickListener(view -> {
             if (checker.isRunning()) stopCheck();
             else confirmRemoveUnavailable();
         });
         mBinding.checkText.setOnClickListener(view -> {
             if (checker.isRunning()) Notify.show(R.string.subs_check_running_toast);
-            else if (checker.hasResult()) showCheckResultDialog();
+            else if (checker.hasResult(type)) showCheckResultDialog();
         });
-        SubscriptionStore.ensureSeed();
         loadItems();
+    }
+
+    /** 两个 Tab：点播源 / 直播源。切换时换一份列表、缓存状态与检测结果 */
+    private void setTabs() {
+        mBinding.tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                switchType(tab.getPosition() == 1 ? Subscription.TYPE_LIVE : Subscription.TYPE_VOD);
+            }
+
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {
+            }
+
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {
+            }
+        });
+    }
+
+    private void switchType(int next) {
+        if (next == type) return;
+        type = next;
+        // 上一类型还在进行的加载结果不要再回写到界面
+        loadRound++;
+        cachingUrl = null;
+        mAdapter.setCachingUrl(null);
+        clearLoadStatus();
+        loadItems();
+        refreshCheckStatus();
     }
 
     @Override
@@ -145,10 +180,27 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
 
     private void loadItems() {
         items.clear();
-        items.addAll(SubscriptionStore.getAll());
-        selectedUrl = VodConfig.getUrl();
+        SubscriptionStore.ensureSeed(type);
+        items.addAll(SubscriptionStore.getAll(type));
+        selectedUrl = currentUrl();
         mAdapter.setItems(items, selectedUrl);
         refreshEmpty();
+    }
+
+    /** 当前类型正在生效的配置地址：由真正的加载器决定，而不是列表里的高亮 */
+    private String currentUrl() {
+        return type == Subscription.TYPE_LIVE ? LiveConfig.getUrl() : VodConfig.getUrl();
+    }
+
+    private Config currentConfig() {
+        return type == Subscription.TYPE_LIVE ? Config.live() : Config.vod();
+    }
+
+    /** 按类型交给对应加载器：点播走 VodConfig，直播走 LiveConfig */
+    private void load(Subscription item, Callback callback) {
+        Config config = Config.find(item.getUrl(), type);
+        if (type == Subscription.TYPE_LIVE) LiveConfig.load(config, callback);
+        else VodConfig.load(config, callback);
     }
 
     private void refreshEmpty() {
@@ -158,7 +210,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     }
 
     private void persist() {
-        SubscriptionStore.save(items);
+        SubscriptionStore.save(type, items);
     }
 
     private List<String> urls() {
@@ -185,7 +237,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
             Notify.show(R.string.subs_add_required);
             return;
         }
-        if (SubscriptionStore.contains(url)) {
+        if (SubscriptionStore.contains(type, url)) {
             Notify.show(R.string.subs_add_duplicate);
             return;
         }
@@ -246,7 +298,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         for (Depot depot : depots) {
             String url = depot.getUrl().trim();
             if (TextUtils.isEmpty(url)) continue;
-            list.add(new Subscription(decorate(store, depot.getName()), url));
+            list.add(new Subscription(type, decorate(store, depot.getName()), url));
         }
         return list;
     }
@@ -271,8 +323,8 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     private int importLines(List<Subscription> lines) {
         int added = 0;
         for (Subscription line : lines) {
-            if (SubscriptionStore.contains(line.getUrl())) continue;
-            SubscriptionStore.add(line);
+            if (SubscriptionStore.contains(type, line.getUrl())) continue;
+            SubscriptionStore.add(type, line);
             added++;
         }
         loadItems();
@@ -280,8 +332,8 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     }
 
     private void addSingle(String name, String url) {
-        Subscription item = new Subscription(name, url);
-        SubscriptionStore.add(item);
+        Subscription item = new Subscription(type, name, url);
+        SubscriptionStore.add(type, item);
         loadItems();
         clearLoadStatus();
         if (items.size() == 1) selectSubscription(item);
@@ -293,9 +345,9 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
 
     private void selectSubscription(Subscription item) {
         String url = item.getUrl();
-        if (item.equalsUrl(selectedUrl) && item.equalsUrl(VodConfig.getUrl())) return;
+        if (item.equalsUrl(selectedUrl) && item.equalsUrl(currentUrl())) return;
         int round = ++loadRound;
-        boolean cached = SubscriptionCache.isCached(url);
+        boolean cached = SubscriptionCache.isCached(type, url);
         boolean remote = SubscriptionStore.isRemote(url);
         loadingUrl = remote && !cached ? url : null;
         mAdapter.setLoadingUrl(loadingUrl);
@@ -303,13 +355,13 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         if (cached) showLoadStatus(ResUtil.getString(R.string.subs_use_cache) + cacheSuffix(url), false);
         else if (!remote) clearLoadStatus();
         else showLoadStatus(ResUtil.getString(R.string.subs_loading, item.displayName()), true);
-        VodConfig.load(Config.find(url, 0), new Callback() {
+        load(item, new Callback() {
             @Override
             public void success() {
                 if (round != loadRound || isFinishing() || isDestroyed()) return;
                 loadingUrl = null;
                 mAdapter.setLoadingUrl(null);
-                selectedUrl = VodConfig.getUrl();
+                selectedUrl = currentUrl();
                 mAdapter.setItems(items, selectedUrl);
                 showLoadStatus(ResUtil.getString(R.string.subs_loaded, item.displayName()), false);
             }
@@ -319,8 +371,8 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
                 if (round != loadRound || isFinishing() || isDestroyed()) return;
                 loadingUrl = null;
                 mAdapter.setLoadingUrl(null);
-                // 失败时“当前使用”回到数据库里真正生效的那一条，避免高亮停在加载失败的项上
-                selectedUrl = Config.vod().getUrl();
+                // 失败时“当前使用”回到真正生效的那一条，避免高亮停在加载失败的项上
+                selectedUrl = currentConfig().getUrl();
                 mAdapter.setItems(items, selectedUrl);
                 showLoadStatus(ResUtil.getString(R.string.subs_load_failed, item.displayName(), msg), false, true);
             }
@@ -328,7 +380,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     }
 
     private String cacheSuffix(String url) {
-        String info = SubscriptionCache.shortInfo(url);
+        String info = SubscriptionCache.shortInfo(type, url);
         return TextUtils.isEmpty(info) ? "" : " (" + info + ")";
     }
 
@@ -338,7 +390,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
 
     private void cacheSubscription(Subscription item, boolean force) {
         String url = item.getUrl();
-        if (!SubscriptionCache.canCache(url)) {
+        if (!SubscriptionCache.canCache(type, url)) {
             Notify.show(R.string.subs_cache_not_supported);
             return;
         }
@@ -351,7 +403,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         mAdapter.setCachingUrl(url);
         mAdapter.notifyDataSetChanged();
         showLoadStatus(ResUtil.getString(R.string.subs_cache_progress, name, ResUtil.getString(R.string.subs_cache_fetching)), true);
-        SubscriptionCache.cache(url, force, new SubscriptionCache.Listener() {
+        SubscriptionCache.cache(type, url, force, new SubscriptionCache.Listener() {
             @Override
             public void onProgress(String stage) {
                 if (!url.equals(cachingUrl)) return;
@@ -378,11 +430,11 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
 
     private void reloadFromCache(Subscription item) {
         int round = ++loadRound;
-        VodConfig.load(Config.find(item.getUrl(), 0), new Callback() {
+        load(item, new Callback() {
             @Override
             public void success() {
                 if (round != loadRound || isFinishing() || isDestroyed()) return;
-                mAdapter.setItems(items, VodConfig.getUrl());
+                mAdapter.setItems(items, currentUrl());
             }
 
             @Override
@@ -396,7 +448,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     private void confirmClearCache(Subscription item) {
         String name = item.displayName();
         new MaterialAlertDialogBuilder(this).setTitle(R.string.subs_clear_cache).setMessage(ResUtil.getString(R.string.subs_clear_cache_msg, name)).setPositiveButton(R.string.subs_delete, (dialog, which) -> {
-            SubscriptionCache.clear(item.getUrl());
+            SubscriptionCache.clear(type, item.getUrl());
             if (item.equalsUrl(selectedUrl)) showLoadStatus(ResUtil.getString(R.string.subs_cache_cleared, name), false);
             else Notify.show(ResUtil.getString(R.string.subs_cache_cleared, name));
             mAdapter.notifyDataSetChanged();
@@ -430,9 +482,9 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
             Notify.show(R.string.subs_check_local_only);
             return;
         }
-        boolean started = checker.checkSingle(item.displayName(), url, () -> {
+        boolean started = checker.checkSingle(type, item.displayName(), url, () -> {
             if (isFinishing() || isDestroyed()) return;
-            SubscriptionChecker.Item result = checker.getItem(url);
+            SubscriptionChecker.Item result = checker.getItem(type, url);
             boolean ok = result != null && result.ok;
             String detail = result == null ? "" : result.detail;
             String text;
@@ -450,16 +502,24 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         Notify.show(R.string.subs_check_stopped);
     }
 
-    /** 顶部检测状态条 + 每行的检测状态 */
+    /** 顶部检测状态条 + 每行的检测状态（只看当前 Tab 这一类型） */
     private void refreshCheckStatus() {
         if (isFinishing() || isDestroyed()) return;
-        if (!checker.isRunning() && !checker.hasResult()) {
+        if (!checker.isRunning() && !checker.hasResult(type)) {
             mBinding.checkBar.setVisibility(View.GONE);
             return;
         }
         mBinding.checkBar.setVisibility(View.VISIBLE);
-        int total = checker.getTotal();
-        int done = checker.getDoneCount();
+        // 另一类源正在检测：本页只给一句提示，不显示别的类型的进度数字
+        if (checker.isRunning() && checker.getActiveType() != type) {
+            mBinding.checkProgress.setVisibility(View.GONE);
+            mBinding.checkAction.setVisibility(View.GONE);
+            mBinding.checkText.setText(R.string.subs_check_other_running);
+            return;
+        }
+        mBinding.checkProgress.setVisibility(View.VISIBLE);
+        int total = checker.getTotal(type);
+        int done = checker.getDoneCount(type);
         mBinding.checkProgress.setMax(total > 0 ? total : 1);
         mBinding.checkProgress.setProgress(done);
         if (checker.isRunning()) {
@@ -469,16 +529,16 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
             mBinding.checkText.setText(total > 0 ? ResUtil.getString(R.string.subs_check_progress, done, total, current) : ResUtil.getString(R.string.subs_check_running));
         } else {
             // 结束后按钮复用为「清除不可用」：有失败项才出现
-            if (checker.getFailCount() > 0) {
+            if (checker.getFailCount(type) > 0) {
                 mBinding.checkAction.setText(R.string.subs_clear_unavailable);
                 mBinding.checkAction.setVisibility(View.VISIBLE);
             } else {
                 mBinding.checkAction.setVisibility(View.GONE);
             }
-            long seconds = checker.getCostMs() / 1000;
-            long savedAt = checker.getSavedAt();
+            long seconds = checker.getCostMs(type) / 1000;
+            long savedAt = checker.getSavedAt(type);
             String head = savedAt > 0 ? ResUtil.getString(R.string.subs_last_check, formatTime(savedAt)) : "";
-            String summary = ResUtil.getString(R.string.subs_check_summary, checker.getOkCount(), checker.getFailCount());
+            String summary = ResUtil.getString(R.string.subs_check_summary, checker.getOkCount(type), checker.getFailCount(type));
             String cost = seconds > 0 ? " (" + seconds + "s)" : "";
             mBinding.checkText.setText(head + summary + cost + " · " + ResUtil.getString(R.string.subs_check_detail_hint));
         }
@@ -495,6 +555,11 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         if (isFinishing() || isDestroyed()) return;
         // 用户手动停止的不弹结果，状态条上已经写明「已停止」
         if (checker.isStopped()) return;
+        // 另一类源跑完了：只刷新界面，结果留给那一页自己弹
+        if (checker.getActiveType() != type) {
+            refreshCheckStatus();
+            return;
+        }
         checker.consumeResult();
         reorderByCheckResult();
         showCheckResultDialog();
@@ -502,7 +567,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
 
     /** 检测完把可用订阅排到前面，异常项沉到末尾；未检测的排在两者之间（组内保持原顺序） */
     private void reorderByCheckResult() {
-        List<SubscriptionChecker.Item> results = checker.snapshot();
+        List<SubscriptionChecker.Item> results = checker.snapshot(type);
         if (results.isEmpty()) return;
         LinkedHashMap<String, Integer> status = new LinkedHashMap<>();
         for (SubscriptionChecker.Item item : results) {
@@ -525,7 +590,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
             return;
         }
         Set<String> failed = new HashSet<>();
-        for (SubscriptionChecker.Item item : checker.snapshot()) if (item.state == SubscriptionChecker.STATE_FAIL) failed.add(item.url);
+        for (SubscriptionChecker.Item item : checker.snapshot(type)) if (item.state == SubscriptionChecker.STATE_FAIL) failed.add(item.url);
         if (failed.isEmpty()) {
             Notify.show(R.string.subs_remove_none);
             return;
@@ -547,10 +612,10 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         List<String> urls = new ArrayList<>();
         for (Subscription item : targets) {
             urls.add(item.getUrl());
-            SubscriptionCache.clear(item.getUrl());
+            SubscriptionCache.clear(type, item.getUrl());
         }
         items.removeAll(targets);
-        checker.removeResults(urls);
+        checker.removeResults(type, urls);
         checker.consumeResult();
         persist();
         mAdapter.setItems(items, selectedUrl);
@@ -560,17 +625,17 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     }
 
     private void showCheckResultDialog() {
-        List<SubscriptionChecker.Item> results = checker.snapshot();
+        List<SubscriptionChecker.Item> results = checker.snapshot(type);
         if (results.isEmpty()) {
             Notify.show(R.string.subs_check_result_none);
             return;
         }
         StringBuilder text = new StringBuilder();
         text.append(ResUtil.getString(R.string.subs_check_result_head, results.size()));
-        String time = checker.getSavedAt() > 0 ? formatTime(checker.getSavedAt()) : "";
+        String time = checker.getSavedAt(type) > 0 ? formatTime(checker.getSavedAt(type)) : "";
         if (!TextUtils.isEmpty(time)) text.append(" (").append(time).append(")");
-        long seconds = checker.getCostMs() / 1000;
-        text.append("\n").append(ResUtil.getString(R.string.subs_check_summary, checker.getOkCount(), checker.getFailCount()));
+        long seconds = checker.getCostMs(type) / 1000;
+        text.append("\n").append(ResUtil.getString(R.string.subs_check_summary, checker.getOkCount(type), checker.getFailCount(type)));
         if (seconds > 0) text.append(" (").append(seconds).append("s)");
         List<SubscriptionChecker.Item> bad = new ArrayList<>();
         for (SubscriptionChecker.Item item : results) if (item.state == SubscriptionChecker.STATE_FAIL) bad.add(item);
@@ -651,7 +716,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
                 Decoder.Content content = Decoder.load(UrlUtil.convert(item.getUrl()), TAG_ADD);
                 empty = TextUtils.isEmpty(content.text());
             } catch (Throwable e) {
-                // 网络失败：保留这条订阅，只记个数，并在结果里说明
+                // 网络失败：保留这条源，只记个数，并在结果里说明
                 App.post(() -> scanRemote(remote, index + 1, removed, unavailable + 1));
                 return;
             }
@@ -660,7 +725,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
                 int removedNow = 0;
                 if (remove && items.contains(item)) {
                     items.remove(item);
-                    SubscriptionCache.clear(item.getUrl());
+                    SubscriptionCache.clear(type, item.getUrl());
                     removedNow = 1;
                 }
                 scanRemote(remote, index + 1, removed + removedNow, unavailable);
@@ -677,7 +742,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     }
 
     private boolean isProtected(Subscription item) {
-        return item.isBuiltIn() || item.equalsUrl(selectedUrl) || item.equalsUrl(VodConfig.getUrl());
+        return item.isBuiltIn() || item.equalsUrl(selectedUrl) || item.equalsUrl(currentUrl());
     }
 
     // endregion
@@ -701,7 +766,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
 
     @Override
     public void onCacheClick(Subscription item) {
-        cacheSubscription(item, SubscriptionCache.isCached(item.getUrl()));
+        cacheSubscription(item, SubscriptionCache.isCached(type, item.getUrl()));
     }
 
     @Override
@@ -714,9 +779,9 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         popup.getMenu().add(0, MENU_PIN, 0, item.isTop() ? R.string.subs_unpin : R.string.subs_pin);
         popup.getMenu().add(0, MENU_RENAME, 1, R.string.subs_rename);
         popup.getMenu().add(0, MENU_COPY, 2, R.string.subs_copy);
-        if (SubscriptionCache.canCache(item.getUrl())) {
-            popup.getMenu().add(0, MENU_CACHE, 3, SubscriptionCache.isCached(item.getUrl()) ? R.string.subs_cache_again : R.string.subs_cache);
-            if (SubscriptionCache.isCached(item.getUrl())) popup.getMenu().add(0, MENU_CLEAR_CACHE, 4, R.string.subs_clear_cache);
+        if (SubscriptionCache.canCache(type, item.getUrl())) {
+            popup.getMenu().add(0, MENU_CACHE, 3, SubscriptionCache.isCached(type, item.getUrl()) ? R.string.subs_cache_again : R.string.subs_cache);
+            if (SubscriptionCache.isCached(type, item.getUrl())) popup.getMenu().add(0, MENU_CLEAR_CACHE, 4, R.string.subs_clear_cache);
         }
         popup.getMenu().add(0, MENU_DELETE, 5, R.string.subs_delete);
         popup.setOnMenuItemClickListener(menuItem -> {
@@ -727,7 +792,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
                     Util.copy(item.getUrl());
                     Notify.show(R.string.subs_copied);
                 }
-                case MENU_CACHE -> cacheSubscription(item, SubscriptionCache.isCached(item.getUrl()));
+                case MENU_CACHE -> cacheSubscription(item, SubscriptionCache.isCached(type, item.getUrl()));
                 case MENU_CLEAR_CACHE -> confirmClearCache(item);
                 case MENU_DELETE -> confirmDelete(item);
                 default -> {
@@ -771,15 +836,15 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
             Notify.show(R.string.subs_delete_builtin);
             return;
         }
-        if (item.equalsUrl(selectedUrl) || item.equalsUrl(VodConfig.getUrl())) {
+        if (item.equalsUrl(selectedUrl) || item.equalsUrl(currentUrl())) {
             Notify.show(R.string.subs_delete_current);
             return;
         }
         new MaterialAlertDialogBuilder(this).setTitle(R.string.subs_delete_title).setMessage(R.string.subs_delete_msg).setPositiveButton(R.string.subs_delete, (dialog, which) -> {
             items.remove(item);
-            SubscriptionStore.remove(item.getUrl());
-            SubscriptionCache.clear(item.getUrl());
-            checker.removeResults(List.of(item.getUrl()));
+            SubscriptionStore.remove(type, item.getUrl());
+            SubscriptionCache.clear(type, item.getUrl());
+            checker.removeResults(type, List.of(item.getUrl()));
             persist();
             mAdapter.setItems(items, selectedUrl);
             refreshEmpty();
@@ -815,7 +880,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
     }
 
     private String displayName(String url) {
-        Subscription item = SubscriptionStore.find(url);
+        Subscription item = SubscriptionStore.find(type, url);
         if (item != null) return item.displayName();
         return url == null ? "" : url;
     }
@@ -865,7 +930,7 @@ public class SubscriptionActivity extends BaseActivity implements SubscriptionCh
         super.onResume();
         // 上次的检测结果从本地恢复，进页面就能看到每行的可用状态
         checker.restore();
-        checker.retainResults(urls());
+        checker.retainResults(type, urls());
         checker.addListener(this);
         refreshCheckStatus();
         // 检测在后台跑完、页面当时不在前台：回来后补上重排与结果

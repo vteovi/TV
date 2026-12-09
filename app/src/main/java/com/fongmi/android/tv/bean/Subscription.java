@@ -8,18 +8,29 @@ import com.google.gson.annotations.SerializedName;
 import java.util.Locale;
 
 /**
- * 订阅项：一条配置地址 + 展示名，外加「置顶 / 内置」两个标记。
+ * 源项：一条配置地址 + 展示名，外加「类型 / 置顶 / 内置」三个标记。
+ *
+ * <p>{@code type} 区分点播源与直播源：同一份配置地址可以同时出现在两个列表里，
+ * 但两边的配置结构、加载器（{@code VodConfig} / {@code LiveConfig}）都不一样，
+ * 所以缓存、检测结果也按类型分开存，互不覆盖。</p>
  *
  * <p>只是列表数据，缓存状态与检测结果分别由
- * {@code SubscriptionCache}、{@code SubscriptionChecker} 按地址保存，
- * 免得一条订阅的临时状态混进持久化的列表里。</p>
+ * {@code SubscriptionCache}、{@code SubscriptionChecker} 按「类型 + 地址」保存，
+ * 免得一条源的临时状态混进持久化的列表里。</p>
  */
 public class Subscription {
+
+    /** 点播源：sites/parses，由 VodConfig 加载 */
+    public static final int TYPE_VOD = 0;
+    /** 直播源：lives，由 LiveConfig 加载；也支持 txt/m3u 文本源 */
+    public static final int TYPE_LIVE = 1;
 
     @SerializedName("name")
     private String name;
     @SerializedName("url")
     private String url;
+    @SerializedName("type")
+    private int type;
     @SerializedName("top")
     private boolean top;
     @SerializedName("builtIn")
@@ -29,8 +40,26 @@ public class Subscription {
     }
 
     public Subscription(String name, String url) {
+        this(TYPE_VOD, name, url);
+    }
+
+    public Subscription(int type, String name, String url) {
+        this.type = type;
         this.name = name;
         this.url = url;
+    }
+
+    public int getType() {
+        return type == TYPE_LIVE ? TYPE_LIVE : TYPE_VOD;
+    }
+
+    public boolean isLive() {
+        return getType() == TYPE_LIVE;
+    }
+
+    public Subscription setType(int type) {
+        this.type = type;
+        return this;
     }
 
     /**

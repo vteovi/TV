@@ -14,6 +14,7 @@ import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.bean.Rule;
 import com.fongmi.android.tv.bean.Service;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Subscription;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
@@ -149,7 +150,7 @@ public class VodConfig extends BaseConfig {
             if (node) loaded = runtime.loadConfig(config.getUrl());
             // 订阅页里显式缓存过的配置：直接读本地那份，不联网也不在后台刷新。
             // 重新缓存 / 清除缓存由订阅页控制，这里只负责按缓存文件是否存在决定走哪条路。
-            String cached = node ? null : SubscriptionCache.readCached(config.getUrl());
+            String cached = node ? null : SubscriptionCache.readCached(Subscription.TYPE_VOD, config.getUrl());
             String json = node ? loaded.json() : cached != null ? cached : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
             runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
             checkJson(config, Json.parse(json).getAsJsonObject(), loaded);

@@ -688,7 +688,14 @@
 
     <!-- 订阅 -->
     <string name="home_subscription">订阅</string>
-    <string name="subs_title">订阅</string>
+    <string name="subs_title">源管理</string>
+<string name="subs_tab_vod">点播源</string>
+<string name="subs_tab_live">直播源</string>
+<string name="subs_live_count">%1$d 个直播源</string>
+<string name="subs_check_no_live">配置里没有直播源</string>
+<string name="subs_check_text">文本源</string>
+<string name="subs_check_text_count">%1$d 个频道（文本源）</string>
+<string name="subs_check_other_running">正在检测另一类源…</string>
     <string name="subs_add">添加</string>
     <string name="subs_add_title">添加订阅</string>
     <string name="subs_add_name">名称</string>
@@ -703,7 +710,7 @@
     <string name="subs_add_read_failed">读取订阅失败：%1$s</string>
     <string name="subs_add_imported">已导入 %1$d 条线路</string>
     <string name="subs_add_import_none">选中的线路都已存在</string>
-    <string name="subs_empty">还没有订阅</string>
+    <string name="subs_empty">还没有源</string>
     <string name="subs_empty_hint">点右上角「添加」新增一条</string>
     <string name="subs_current">当前使用</string>
     <string name="subs_cached">已缓存</string>
